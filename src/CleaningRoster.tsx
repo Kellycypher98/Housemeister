@@ -12,7 +12,7 @@ const ZONES = [
 
 const TOTAL_WEEKS = 8;
 
-function getMondayOf(date) {
+function getMondayOf(date: Date) {
   const d = new Date(date);
   const day = d.getDay();
   const diff = day === 0 ? -6 : 1 - day;
@@ -21,11 +21,11 @@ function getMondayOf(date) {
   return d;
 }
 
-function fmt(date) {
+function fmt(date: Date) {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-function buildWeeks(startDate) {
+function buildWeeks(startDate: Date) {
   const monday = getMondayOf(startDate);
   return Array.from({ length: TOTAL_WEEKS }, (_, i) => {
     const weekStart = new Date(monday);
@@ -42,7 +42,7 @@ function buildWeeks(startDate) {
   });
 }
 
-function getCurrentWeekIndex(weeks) {
+function getCurrentWeekIndex(weeks: Array<{ start: Date; end: Date }>) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   for (let i = 0; i < weeks.length; i++) {
@@ -52,8 +52,8 @@ function getCurrentWeekIndex(weeks) {
   return weeks.length - 1;
 }
 
-function generateRoster(names, weeks) {
-  const roster = {};
+function generateRoster(names: string[], weeks: Array<{ key: string }>) {
+  const roster: Record<string, Record<string, string>> = {};
   weeks.forEach((week, wi) => {
     roster[week.key] = {};
     ZONES.forEach((zone, zi) => {
@@ -64,7 +64,7 @@ function generateRoster(names, weeks) {
   return roster;
 }
 
-function toInputDate(d) {
+function toInputDate(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
@@ -170,7 +170,7 @@ export default function CleaningRoster() {
     setActiveWeekKey(w[getCurrentWeekIndex(w)].key);
   }, [startDateStr]);
 
-  const roster = generateRoster(names, weeks);
+  const roster: Record<string, Record<string, string>> = generateRoster(names, weeks);
   const activeWeek = weeks.find(w => w.key === activeWeekKey) || weeks[0];
   const currentRoster = roster[activeWeekKey] || {};
 
