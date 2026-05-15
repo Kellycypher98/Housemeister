@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { supabaseService } from "./services/supabase";
-import type { CleaningSettings } from "./services/supabase";
 
 const DEFAULT_NAMES = ["Alex", "Jordan", "Sam", "Riley", "Morgan"];
 
