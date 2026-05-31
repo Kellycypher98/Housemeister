@@ -21,7 +21,50 @@ CREATE INDEX IF NOT EXISTS idx_cleaning_settings_updated_at ON cleaning_settings
 
 -- Optional: Insert default settings if table is empty
 INSERT INTO cleaning_settings (names, start_date)
-SELECT 
+SELECT
   '["Alex", "Jordan", "Sam", "Riley", "Morgan"]'::jsonb::text,
   CURRENT_DATE
 WHERE NOT EXISTS (SELECT 1 FROM cleaning_settings LIMIT 1);
+
+-- ============================================================
+-- WhatsApp Notifications — run these AFTER the table exists
+-- ============================================================
+
+-- 1. Add phones column (stores a JSON object: { "Name": "+44..." })
+ALTER TABLE cleaning_settings
+  ADD COLUMN IF NOT EXISTS phones TEXT NOT NULL DEFAULT '{}';
+
+-- ============================================================
+-- 2. Weekly WhatsApp cron (runs every Monday at 08:00 UTC)
+--    Requires: pg_cron + pg_net extensions (enable in Supabase
+--    Dashboard → Database → Extensions)
+--
+--    Replace <YOUR_PROJECT_REF> and <YOUR_SERVICE_ROLE_KEY>
+--    before running.
+-- ============================================================
+
+-- Enable required extensions (run once, needs superuser)
+-- CREATE EXTENSION IF NOT EXISTS pg_cron;
+-- CREATE EXTENSION IF NOT EXISTS pg_net;
+
+-- Schedule the edge function every Monday at 08:00 UTC
+-- SELECT cron.schedule(
+--   'weekly-whatsapp-roster',
+--   '0 8 * * 1',
+--   $$
+--     SELECT net.http_post(
+--       url := 'https://<YOUR_PROJECT_REF>.supabase.co/functions/v1/notify-roster',
+--       headers := jsonb_build_object(
+--         'Content-Type', 'application/json',
+--         'Authorization', 'Bearer <YOUR_SERVICE_ROLE_KEY>'
+--       ),
+--       body := '{}'::jsonb
+--     );
+--   $$
+-- );
+
+-- To check scheduled jobs:
+-- SELECT * FROM cron.job;
+
+-- To remove the job later:
+-- SELECT cron.unschedule('weekly-whatsapp-roster');

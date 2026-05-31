@@ -9,6 +9,7 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
 export interface CleaningSettings {
   id?: string;
   names: string[] | string; // Can be array or JSON string
+  phones?: Record<string, string> | string; // { "Name": "+44..." }
   start_date: string;
   created_at?: string;
   updated_at?: string;
@@ -37,7 +38,8 @@ export const supabaseService = {
       .from('cleaning_settings')
       .insert([{
         ...settings,
-        names: JSON.stringify(settings.names) // Ensure names is stored as JSON string
+        names: JSON.stringify(settings.names),
+        phones: JSON.stringify(settings.phones ?? {}),
       }])
       .select()
       .single();
@@ -55,7 +57,8 @@ export const supabaseService = {
       .from('cleaning_settings')
       .update({
         ...settings,
-        names: JSON.stringify(settings.names) // Ensure names is stored as JSON string
+        names: JSON.stringify(settings.names),
+        phones: JSON.stringify(settings.phones ?? {}),
       })
       .eq('id', id)
       .select()
@@ -67,5 +70,18 @@ export const supabaseService = {
     }
 
     return data;
-  }
+  },
+
+  async triggerWhatsAppNotification(supabaseUrl: string, anonKey: string) {
+    const fnUrl = `${supabaseUrl}/functions/v1/notify-roster`;
+    const res = await fetch(fnUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    return res.json();
+  },
 };

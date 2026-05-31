@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { supabaseService } from "./services/supabase";
 
 const DEFAULT_NAMES = ["Alex", "Jordan", "Sam", "Riley", "Morgan"];
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 const ZONES = [
   { id: "kitchen",  label: "Kitchen",          icon: "🍳", color: "#81C784" },
@@ -83,6 +85,10 @@ export default function CleaningRoster() {
   const [cooldownTime, setCooldownTime] = useState(0);
   const [secretPhrase, setSecretPhrase] = useState("");
   const [phraseError, setPhraseError] = useState(false);
+  const [phones, setPhones] = useState<Record<string, string>>({});
+  const [tempPhones, setTempPhones] = useState<Record<string, string>>({});
+  const [sendingNotification, setSendingNotification] = useState(false);
+  const [notificationResult, setNotificationResult] = useState<string | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -96,10 +102,15 @@ export default function CleaningRoster() {
         setLoading(true);
         const settings = await supabaseService.getSettings();
         if (settings) {
-          const parsedNames = typeof settings.names === 'string' 
-            ? JSON.parse(settings.names) 
+          const parsedNames = typeof settings.names === 'string'
+            ? JSON.parse(settings.names)
             : settings.names;
+          const parsedPhones = typeof settings.phones === 'string'
+            ? JSON.parse(settings.phones)
+            : (settings.phones ?? {});
           setNames(parsedNames);
+          setPhones(parsedPhones);
+          setTempPhones(parsedPhones);
           setStartDateStr(settings.start_date);
           setTempNames(parsedNames);
           if (settings.id) {
@@ -131,7 +142,8 @@ export default function CleaningRoster() {
           setSaving(true);
           const settingsData = {
             names,
-            start_date: startDateStr
+            phones,
+            start_date: startDateStr,
           };
           
           let result;
@@ -153,11 +165,10 @@ export default function CleaningRoster() {
         }
       };
 
-      // Debounce save to avoid too frequent API calls
       const timeoutId = setTimeout(saveSettings, 1000);
       return () => clearTimeout(timeoutId);
     }
-  }, [names, startDateStr, loading, settingsId]);
+  }, [names, phones, startDateStr, loading, settingsId]);
 
   const startDate = new Date(startDateStr + "T00:00:00");
   const weeks = buildWeeks(startDate);
@@ -176,9 +187,46 @@ export default function CleaningRoster() {
 
   const handleSaveNames = () => {
     const cleaned = tempNames.map(n => n.trim() || "—");
+    // Re-key phones under new names (matched by position)
+    const rekeyed: Record<string, string> = {};
+    cleaned.forEach((name, i) => {
+      const oldName = names[i];
+      if (tempPhones[name]) rekeyed[name] = tempPhones[name];
+      else if (oldName && tempPhones[oldName]) rekeyed[name] = tempPhones[oldName];
+    });
     setNames(cleaned);
+    setPhones({ ...rekeyed, ...tempPhones });
     setEditing(false);
     setTempNames(cleaned);
+  };
+
+  const handleSendNotification = async () => {
+    setSendingNotification(true);
+    setNotificationResult(null);
+    try {
+      const result = await supabaseService.triggerWhatsAppNotification(SUPABASE_URL, SUPABASE_ANON_KEY);
+      if (result.success) {
+        const sent = result.results?.filter((r: { status: string }) => r.status.startsWith('sent')).length ?? 0;
+        const skipped = result.results?.filter((r: { status: string }) => r.status.startsWith('skipped')).length ?? 0;
+        setNotificationResult(`✅ Sent to ${sent} flatmate(s)${skipped ? `, ${skipped} skipped (no number)` : ''}`);
+      } else {
+        setNotificationResult(`❌ ${result.error ?? 'Failed to send'}`);
+      }
+    } catch {
+      setNotificationResult('❌ Could not reach notification service');
+    } finally {
+      setSendingNotification(false);
+      setTimeout(() => setNotificationResult(null), 6000);
+    }
+  };
+
+  const handleShareWhatsApp = () => {
+    const assignedNames = new Set(Object.values(currentRoster));
+    const restingName = names.find(n => !assignedNames.has(n));
+    const lines = ZONES.map(z => `${z.icon} *${z.label}* → ${currentRoster[z.id]}`).join('\n');
+    const rest = restingName ? `\n\n😴 ${restingName} has a rest week.` : '';
+    const text = `🏠 *HouseMeister – ${activeWeek.label}*\n📅 ${activeWeek.dateRange}\n\n${lines}${rest}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const handleShuffleRoster = () => {
@@ -434,11 +482,12 @@ export default function CleaningRoster() {
           >
             {shuffleCooldown ? `⏳ ${Math.ceil(cooldownTime / 60)}m` : "🎲 Shuffle"}
           </button>
-          <button 
-            onClick={() => { 
-              setTempNames([...names]); 
-              setEditing(true); 
-            }} 
+          <button
+            onClick={() => {
+              setTempNames([...names]);
+              setTempPhones({ ...phones });
+              setEditing(true);
+            }}
             style={{
               marginLeft:"8px",
               background: editing ? "rgba(255,100,100,0.15)" : "rgba(79,195,247,0.12)",
@@ -457,6 +506,33 @@ export default function CleaningRoster() {
           >
             {editing ? "✕ Cancel" : "✏️ Edit Names"}
           </button>
+          <button
+            onClick={handleSendNotification}
+            disabled={sendingNotification}
+            style={{
+              marginLeft:"8px",
+              background: sendingNotification ? "rgba(255,255,255,0.05)" : "rgba(37,211,102,0.12)",
+              border:`1px solid ${sendingNotification ? "rgba(255,255,255,0.1)" : "rgba(37,211,102,0.3)"}`,
+              color: sendingNotification ? "#667788" : "#25d366",
+              padding:"5px 14px",
+              borderRadius:7,
+              cursor: sendingNotification ? "not-allowed" : "pointer",
+              fontSize:12,
+              fontWeight:600,
+              fontFamily:"inherit",
+              position:"relative",
+              zIndex:10,
+              pointerEvents:"auto",
+              opacity: sendingNotification ? 0.6 : 1,
+            }}
+          >
+            {sendingNotification ? "⏳ Sending…" : "📲 Send Now"}
+          </button>
+          {notificationResult && (
+            <span style={{ fontSize:12, color: notificationResult.startsWith('✅') ? "#25d366" : "#ff6b6b" }}>
+              {notificationResult}
+            </span>
+          )}
         </div>
       </div>
 
@@ -480,16 +556,22 @@ export default function CleaningRoster() {
         {editing && (
           <div style={{ background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:"16px",marginBottom:18 }}>
             <div style={{ fontSize:12,fontWeight:700,color:"#4FC3F7",marginBottom:12,letterSpacing:"0.1em",textTransform:"uppercase" }}>Flatmate Names</div>
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 }}>
+            <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
               {tempNames.map((name,i) => (
                 <div key={i} style={{ display:"flex",alignItems:"center",gap:7 }}>
                   <div style={{ width:24,height:24,borderRadius:"50%",background:`hsl(${i*70},60%,50%)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0,color:"#fff" }}>{i+1}</div>
                   <input value={name} onChange={e => { const n=[...tempNames]; n[i]=e.target.value; setTempNames(n); }}
-                    style={{ flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none" }} />
+                    placeholder="Name"
+                    style={{ flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none",minWidth:0 }} />
+                  <input
+                    value={tempPhones[name] ?? ""}
+                    onChange={e => setTempPhones(p => ({ ...p, [name]: e.target.value }))}
+                    placeholder="+44… (WhatsApp)"
+                    style={{ flex:1,background:"rgba(79,195,247,0.06)",border:"1px solid rgba(79,195,247,0.15)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none",minWidth:0 }} />
                 </div>
               ))}
             </div>
-            <button onClick={handleSaveNames} style={{ marginTop:12,width:"100%",background:"linear-gradient(135deg,#4FC3F7,#0288D1)",border:"none",borderRadius:8,padding:"9px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}>Save Names</button>
+            <button onClick={handleSaveNames} style={{ marginTop:12,width:"100%",background:"linear-gradient(135deg,#4FC3F7,#0288D1)",border:"none",borderRadius:8,padding:"9px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}>Save Names & Numbers</button>
           </div>
         )}
 
@@ -564,9 +646,17 @@ export default function CleaningRoster() {
               <span style={{ fontWeight:700,fontSize:15 }}>{activeWeek.label}</span>
               <span style={{ marginLeft:10,fontSize:13,color:"#8899aa" }}>{activeWeek.dateRange}</span>
             </div>
-            {activeWeekKey === weeks[currentWeekIdx].key && (
-              <span style={{ background:"rgba(129,199,132,0.15)",border:"1px solid rgba(129,199,132,0.3)",color:"#81C784",fontSize:10,fontWeight:700,padding:"3px 9px",borderRadius:20,letterSpacing:"0.08em",textTransform:"uppercase" }}>Current Week</span>
-            )}
+            <div style={{ display:"flex",alignItems:"center",gap:8 }}>
+              {activeWeekKey === weeks[currentWeekIdx].key && (
+                <span style={{ background:"rgba(129,199,132,0.15)",border:"1px solid rgba(129,199,132,0.3)",color:"#81C784",fontSize:10,fontWeight:700,padding:"3px 9px",borderRadius:20,letterSpacing:"0.08em",textTransform:"uppercase" }}>Current Week</span>
+              )}
+              <button
+                onClick={handleShareWhatsApp}
+                style={{ background:"rgba(37,211,102,0.12)",border:"1px solid rgba(37,211,102,0.3)",color:"#25d366",padding:"4px 12px",borderRadius:20,cursor:"pointer",fontSize:11,fontWeight:700,fontFamily:"inherit" }}
+              >
+                📲 Share to WhatsApp
+              </button>
+            </div>
           </div>
           {ZONES.map((zone,i) => {
             const person = currentRoster[zone.id] || "—";
