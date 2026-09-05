@@ -85,8 +85,6 @@ export default function CleaningRoster() {
   const [cooldownTime, setCooldownTime] = useState(0);
   const [secretPhrase, setSecretPhrase] = useState("");
   const [phraseError, setPhraseError] = useState(false);
-  const [phones, setPhones] = useState<Record<string, string>>({});
-  const [tempPhones, setTempPhones] = useState<Record<string, string>>({});
   const [sendingNotification, setSendingNotification] = useState(false);
   const [notificationResult, setNotificationResult] = useState<string | null>(null);
 
@@ -105,12 +103,7 @@ export default function CleaningRoster() {
           const parsedNames = typeof settings.names === 'string'
             ? JSON.parse(settings.names)
             : settings.names;
-          const parsedPhones = typeof settings.phones === 'string'
-            ? JSON.parse(settings.phones)
-            : (settings.phones ?? {});
           setNames(parsedNames);
-          setPhones(parsedPhones);
-          setTempPhones(parsedPhones);
           setStartDateStr(settings.start_date);
           setTempNames(parsedNames);
           if (settings.id) {
@@ -142,7 +135,6 @@ export default function CleaningRoster() {
           setSaving(true);
           const settingsData = {
             names,
-            phones,
             start_date: startDateStr,
           };
           
@@ -168,7 +160,7 @@ export default function CleaningRoster() {
       const timeoutId = setTimeout(saveSettings, 1000);
       return () => clearTimeout(timeoutId);
     }
-  }, [names, phones, startDateStr, loading, settingsId]);
+  }, [names, startDateStr, loading, settingsId]);
 
   const startDate = new Date(startDateStr + "T00:00:00");
   const weeks = buildWeeks(startDate);
@@ -187,15 +179,7 @@ export default function CleaningRoster() {
 
   const handleSaveNames = () => {
     const cleaned = tempNames.map(n => n.trim() || "—");
-    // Re-key phones under new names (matched by position)
-    const rekeyed: Record<string, string> = {};
-    cleaned.forEach((name, i) => {
-      const oldName = names[i];
-      if (tempPhones[name]) rekeyed[name] = tempPhones[name];
-      else if (oldName && tempPhones[oldName]) rekeyed[name] = tempPhones[oldName];
-    });
     setNames(cleaned);
-    setPhones({ ...rekeyed, ...tempPhones });
     setEditing(false);
     setTempNames(cleaned);
   };
@@ -485,7 +469,6 @@ export default function CleaningRoster() {
           <button
             onClick={() => {
               setTempNames([...names]);
-              setTempPhones({ ...phones });
               setEditing(true);
             }}
             style={{
@@ -563,15 +546,10 @@ export default function CleaningRoster() {
                   <input value={name} onChange={e => { const n=[...tempNames]; n[i]=e.target.value; setTempNames(n); }}
                     placeholder="Name"
                     style={{ flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none",minWidth:0 }} />
-                  <input
-                    value={tempPhones[name] ?? ""}
-                    onChange={e => setTempPhones(p => ({ ...p, [name]: e.target.value }))}
-                    placeholder="+44… (WhatsApp)"
-                    style={{ flex:1,background:"rgba(79,195,247,0.06)",border:"1px solid rgba(79,195,247,0.15)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none",minWidth:0 }} />
                 </div>
               ))}
             </div>
-            <button onClick={handleSaveNames} style={{ marginTop:12,width:"100%",background:"linear-gradient(135deg,#4FC3F7,#0288D1)",border:"none",borderRadius:8,padding:"9px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}>Save Names & Numbers</button>
+            <button onClick={handleSaveNames} style={{ marginTop:12,width:"100%",background:"linear-gradient(135deg,#4FC3F7,#0288D1)",border:"none",borderRadius:8,padding:"9px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}>Save Names</button>
           </div>
         )}
 

@@ -9,7 +9,7 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
 export interface CleaningSettings {
   id?: string;
   names: string[] | string; // Can be array or JSON string
-  phones?: Record<string, string> | string; // { "Name": "+44..." }
+  phones?: Record<string, string> | string; // { "Name": "telegram_chat_id" }
   start_date: string;
   created_at?: string;
   updated_at?: string;
