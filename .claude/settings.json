@@ -4,7 +4,10 @@
       "Bash(git -C /Users/apple/Downloads/HouseMeister status --short)",
       "Bash(git -C /Users/apple/Downloads/HouseMeister push --force-with-lease origin main)",
       "Bash(git -C /Users/apple/Downloads/HouseMeister fetch origin)",
-      "Bash(git -C /Users/apple/Downloads/HouseMeister push --force origin main)"
+      "Bash(git -C /Users/apple/Downloads/HouseMeister push --force origin main)",
+      "Bash(git -C /Users/apple/Downloads/HouseMeister add .gitignore .env.example src/CleaningRoster.tsx)",
+      "Bash(git -C /Users/apple/Downloads/HouseMeister commit -m ' *)",
+      "Bash(git -C /Users/apple/Downloads/HouseMeister push origin main)"
     ]
   }
 }
