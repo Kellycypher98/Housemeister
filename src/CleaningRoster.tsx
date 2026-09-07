@@ -28,15 +28,23 @@ function fmt(date: Date) {
 }
 
 function buildWeeks(startDate: Date) {
-  const monday = getMondayOf(startDate);
+  const anchor = getMondayOf(startDate);
+  const today  = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const MS_PER_WEEK    = 7 * 24 * 60 * 60 * 1000;
+  const currentAbsIdx  = Math.max(0, Math.floor((today.getTime() - anchor.getTime()) / MS_PER_WEEK));
+
   return Array.from({ length: TOTAL_WEEKS }, (_, i) => {
-    const weekStart = new Date(monday);
-    weekStart.setDate(monday.getDate() + i * 7);
+    const absIndex = currentAbsIdx + i;
+    const weekStart = new Date(anchor);
+    weekStart.setDate(anchor.getDate() + absIndex * 7);
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekStart.getDate() + 6);
     return {
-      key: `week-${i}`,
-      label: `Week ${i + 1}`,
+      key: `week-${absIndex}`,
+      label: `Week ${(absIndex % TOTAL_WEEKS) + 1}`,
+      absIndex,
       start: new Date(weekStart),
       end: new Date(weekEnd),
       dateRange: `${fmt(weekStart)} – ${fmt(weekEnd)}`,
@@ -44,23 +52,17 @@ function buildWeeks(startDate: Date) {
   });
 }
 
-function getCurrentWeekIndex(weeks: Array<{ start: Date; end: Date }>) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 0; i < weeks.length; i++) {
-    if (today >= weeks[i].start && today <= weeks[i].end) return i;
-  }
-  if (today < weeks[0].start) return 0;
-  return weeks.length - 1;
+// First week is always the current week
+function getCurrentWeekIndex(_weeks: Array<{ start: Date; end: Date }>) {
+  return 0;
 }
 
-function generateRoster(names: string[], weeks: Array<{ key: string }>) {
+function generateRoster(names: string[], weeks: Array<{ key: string; absIndex: number }>) {
   const roster: Record<string, Record<string, string>> = {};
-  weeks.forEach((week, wi) => {
+  weeks.forEach((week) => {
     roster[week.key] = {};
     ZONES.forEach((zone, zi) => {
-      const personIndex = (wi + zi) % names.length;
-      roster[week.key][zone.id] = names[personIndex];
+      roster[week.key][zone.id] = names[(week.absIndex + zi) % names.length];
     });
   });
   return roster;
