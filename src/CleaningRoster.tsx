@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabaseService } from "./services/supabase";
 
-const DEFAULT_NAMES = ["Alex", "Jordan", "Sam", "Riley", "Morgan"];
+const DEFAULT_NAMES = ["Alex", "Jordan", "Sam", "Riley"];
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
@@ -528,8 +528,10 @@ export default function CleaningRoster() {
           <div style={{ fontWeight:700,fontSize:12,color:"#FFB74D",marginBottom:8,letterSpacing:"0.08em" }}>📋 How It Works</div>
           {["Set a roster start date — the system anchors all weeks from that Monday",
             "Today's week is auto-detected and highlighted in green",
-            "Each flatmate rotates through all 4 zones over the 8-week cycle",
-            "One flatmate gets a rest week each week since there are 5 people and 4 duties"
+            `Each flatmate rotates through all ${ZONES.length} zones over the ${TOTAL_WEEKS}-week cycle`,
+            names.length > ZONES.length
+              ? `One flatmate gets a rest week each week — ${names.length} people, ${ZONES.length} duties`
+              : `Everyone has a duty every week — ${names.length} people, ${ZONES.length} zones, no rest week`,
           ].map((rule,i) => (
             <div key={i} style={{ display:"flex",gap:7,fontSize:12,color:"#aab0bb",marginBottom:4 }}>
               <span style={{ color:"#FFB74D",flexShrink:0 }}>→</span>{rule}
