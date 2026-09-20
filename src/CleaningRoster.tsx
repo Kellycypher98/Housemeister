@@ -180,7 +180,8 @@ export default function CleaningRoster() {
   const currentRoster = roster[activeWeekKey] || {};
 
   const handleSaveNames = () => {
-    const cleaned = tempNames.map(n => n.trim() || "—");
+    const cleaned = tempNames.map(n => n.trim()).filter(n => n && n !== "—");
+    if (cleaned.length === 0) return;
     setNames(cleaned);
     setEditing(false);
     setTempNames(cleaned);
@@ -550,8 +551,14 @@ export default function CleaningRoster() {
                   <input value={name} onChange={e => { const n=[...tempNames]; n[i]=e.target.value; setTempNames(n); }}
                     placeholder="Name"
                     style={{ flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,padding:"6px 9px",color:"#f0ede8",fontSize:13,fontFamily:"inherit",outline:"none",minWidth:0 }} />
+                  <button onClick={() => setTempNames(tempNames.filter((_, j) => j !== i))}
+                    disabled={tempNames.length <= 1}
+                    title="Remove flatmate"
+                    style={{ background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,width:30,height:30,color:"#f48fb1",cursor:"pointer",fontSize:14,flexShrink:0 }}>✕</button>
                 </div>
               ))}
+              <button onClick={() => setTempNames([...tempNames, ""])}
+                style={{ background:"none",border:"1px dashed rgba(255,255,255,0.2)",borderRadius:7,padding:"6px",color:"#aab0bb",fontSize:12,cursor:"pointer",fontFamily:"inherit" }}>+ Add flatmate</button>
             </div>
             <button onClick={handleSaveNames} style={{ marginTop:12,width:"100%",background:"linear-gradient(135deg,#4FC3F7,#0288D1)",border:"none",borderRadius:8,padding:"9px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit" }}>Save Names</button>
           </div>
